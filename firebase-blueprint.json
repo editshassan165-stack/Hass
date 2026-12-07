@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UserStudioProfile": {
+      "title": "UserStudioProfile",
+      "description": "Owner profile, studio configuration, AI provider preferences, and automation controls.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Owner display name" },
+        "email": { "type": "string", "description": "Owner email" },
+        "photoUrl": { "type": "string", "description": "Owner avatar URL" },
+        "firstVideoApproved": { "type": "boolean", "description": "Whether the first video has been explicitly approved" },
+        "autoModeEnabled": { "type": "boolean", "description": "Whether Auto Mode is active" },
+        "automationPaused": { "type": "boolean", "description": "Whether automation is paused" },
+        "primaryAiProvider": { "type": "string", "enum": ["GEMINI", "GROQ", "OPENROUTER"] },
+        "backupAiProvider": { "type": "string", "enum": ["GEMINI", "GROQ", "OPENROUTER", "NONE"] },
+        "defaultNiche": { "type": "string" },
+        "defaultLanguage": { "type": "string", "enum": ["ENGLISH", "URDU", "HINDI"] },
+        "defaultDurationSec": { "type": "integer" },
+        "defaultResolution": { "type": "string", "enum": ["1080x1920", "720x1280"] },
+        "subtitlesEnabled": { "type": "boolean" },
+        "ttsVoiceName": { "type": "string" },
+        "ttsSpeed": { "type": "number" },
+        "musicTrackId": { "type": "string" },
+        "musicVolume": { "type": "number" },
+        "defaultTimezone": { "type": "string" },
+        "dailyUploadLimit": { "type": "integer" },
+        "scheduleHour": { "type": "integer" },
+        "scheduleMinute": { "type": "integer" },
+        "selectedDays": { "type": "array" },
+        "youtubeConnected": { "type": "boolean" },
+        "youtubeChannelId": { "type": "string" },
+        "youtubeChannelName": { "type": "string" },
+        "youtubeAvatarUrl": { "type": "string" },
+        "youtubeSubscribers": { "type": "integer" },
+        "youtubeVideoCount": { "type": "integer" },
+        "youtubeTotalViews": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client must write FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client must write FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "firstVideoApproved", "autoModeEnabled", "automationPaused", "primaryAiProvider", "backupAiProvider", "createdAt", "updatedAt"]
+    },
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "Generated video script, voiceover metadata, render status, thumbnail, and YouTube upload record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "tags": { "type": "array" },
+        "hashtags": { "type": "array" },
+        "niche": { "type": "string" },
+        "language": { "type": "string", "enum": ["ENGLISH", "URDU", "HINDI"] },
+        "durationSec": { "type": "integer" },
+        "style": { "type": "string" },
+        "audience": { "type": "string" },
+        "tone": { "type": "string" },
+        "topic": { "type": "string" },
+        "topicNormalized": { "type": "string" },
+        "hook": { "type": "string" },
+        "scriptText": { "type": "string" },
+        "voiceoverText": { "type": "string" },
+        "scenesJson": { "type": "string" },
+        "thumbnailConcept": { "type": "string" },
+        "thumbnailText": { "type": "string" },
+        "thumbnailLocalPath": { "type": "string" },
+        "videoLocalPath": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "SCRIPT_READY", "RENDERING", "READY_FOR_REVIEW", "APPROVED", "SCHEDULED", "UPLOADING", "UPLOADED", "FAILED", "REJECTED"] },
+        "lastCompletedStep": { "type": "integer" },
+        "errorMessage": { "type": "string" },
+        "youtubeVideoId": { "type": "string" },
+        "youtubePrivacy": { "type": "string", "enum": ["private", "unlisted", "public"] },
+        "views": { "type": "integer" },
+        "likes": { "type": "integer" },
+        "comments": { "type": "integer" },
+        "scheduledAtMillis": { "type": "integer" },
+        "aiProviderUsed": { "type": "string" },
+        "stockSourceSummary": { "type": "string" },
+        "musicTrackName": { "type": "string" },
+        "approvedByOwner": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client must write FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client must write FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "niche", "language", "durationSec", "topic", "topicNormalized", "status", "approvedByOwner", "createdAt", "updatedAt"]
+    },
+    "TopicHistoryEntry": {
+      "title": "TopicHistoryEntry",
+      "description": "Historical topic record used to detect and prevent duplicate video topics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "topic": { "type": "string" },
+        "topicNormalized": { "type": "string" },
+        "niche": { "type": "string" },
+        "language": { "type": "string", "enum": ["ENGLISH", "URDU", "HINDI"] },
+        "projectId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client must write FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "topic", "topicNormalized", "niche", "language", "createdAt"]
+    },
+    "ScheduledJob": {
+      "title": "ScheduledJob",
+      "description": "Persistent upload schedule job linked to a video project and WorkManager task.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectId": { "type": "string" },
+        "projectTitle": { "type": "string" },
+        "scheduledAtMillis": { "type": "integer" },
+        "timezone": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"] },
+        "attemptCount": { "type": "integer" },
+        "lastError": { "type": "string" },
+        "workRequestId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client must write FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client must write FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "projectId", "projectTitle", "scheduledAtMillis", "timezone", "status", "attemptCount", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log of automation events, notifications, API tests, and errors.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["GENERATION", "RENDER", "REVIEW", "UPLOAD", "SCHEDULER", "API_TEST", "AUTOMATION", "ERROR"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "SUCCESS", "WARNING", "ERROR"] },
+        "projectId": { "type": "string" },
+        "recoverable": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client must write FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "type", "title", "message", "severity", "recoverable", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserStudioProfile" },
+      "description": "Owner studio profile and automation settings"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "Owner video projects, scripts, render outputs, and YouTube upload records"
+    },
+    "/users/{userId}/topics/{topicId}": {
+      "schema": { "$ref": "#/entities/TopicHistoryEntry" },
+      "description": "Owner topic history for duplicate detection"
+    },
+    "/users/{userId}/scheduled_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ScheduledJob" },
+      "description": "Owner persistent scheduled upload jobs"
+    },
+    "/users/{userId}/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Owner studio activity and error notification logs"
+    }
+  }
+}

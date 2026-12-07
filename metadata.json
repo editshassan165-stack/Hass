@@ -1,0 +1,6 @@
+{
+  "name": "Hassan AI",
+  "description": "HASSAN AI — YouTube Automation Studio for AI script generation, voiceovers, vertical Shorts rendering, thumbnail creation, scheduling, and YouTube upload automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

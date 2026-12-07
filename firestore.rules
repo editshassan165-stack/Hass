@@ -1,0 +1,327 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidAiProvider(p) {
+      return p in ['GEMINI', 'GROQ', 'OPENROUTER'];
+    }
+
+    function isValidBackupProvider(p) {
+      return p in ['GEMINI', 'GROQ', 'OPENROUTER', 'NONE'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['ENGLISH', 'URDU', 'HINDI'];
+    }
+
+    function isValidProjectStatus(st) {
+      return st in [
+        'DRAFT', 'SCRIPT_READY', 'RENDERING', 'READY_FOR_REVIEW',
+        'APPROVED', 'SCHEDULED', 'UPLOADING', 'UPLOADED', 'FAILED', 'REJECTED'
+      ];
+    }
+
+    function isValidJobStatus(st) {
+      return st in ['PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'];
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserStudioProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 150)) &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.firstVideoApproved is bool &&
+             data.autoModeEnabled is bool &&
+             data.automationPaused is bool &&
+             // Auto mode cannot be enabled unless first video has been approved
+             (!data.autoModeEnabled || data.firstVideoApproved) &&
+             isValidAiProvider(data.primaryAiProvider) &&
+             isValidBackupProvider(data.backupAiProvider) &&
+             (!('defaultNiche' in data) || (data.defaultNiche is string && data.defaultNiche.size() <= 60)) &&
+             (!('defaultLanguage' in data) || isValidLanguage(data.defaultLanguage)) &&
+             (!('defaultDurationSec' in data) || (data.defaultDurationSec is int && data.defaultDurationSec >= 15 && data.defaultDurationSec <= 180)) &&
+             (!('defaultResolution' in data) || data.defaultResolution in ['1080x1920', '720x1280']) &&
+             (!('subtitlesEnabled' in data) || data.subtitlesEnabled is bool) &&
+             (!('ttsVoiceName' in data) || (data.ttsVoiceName is string && data.ttsVoiceName.size() <= 100)) &&
+             (!('ttsSpeed' in data) || (data.ttsSpeed is number && data.ttsSpeed >= 0.5 && data.ttsSpeed <= 2.0)) &&
+             (!('musicTrackId' in data) || (data.musicTrackId is string && data.musicTrackId.size() <= 80)) &&
+             (!('musicVolume' in data) || (data.musicVolume is number && data.musicVolume >= 0.0 && data.musicVolume <= 1.0)) &&
+             (!('defaultTimezone' in data) || (data.defaultTimezone is string && data.defaultTimezone.size() >= 1 && data.defaultTimezone.size() <= 60)) &&
+             (!('dailyUploadLimit' in data) || (data.dailyUploadLimit is int && data.dailyUploadLimit >= 1 && data.dailyUploadLimit <= 10)) &&
+             (!('scheduleHour' in data) || (data.scheduleHour is int && data.scheduleHour >= 0 && data.scheduleHour <= 23)) &&
+             (!('scheduleMinute' in data) || (data.scheduleMinute is int && data.scheduleMinute >= 0 && data.scheduleMinute <= 59)) &&
+             (!('selectedDays' in data) || isValidStringList(data.selectedDays, 7)) &&
+             (!('youtubeConnected' in data) || data.youtubeConnected is bool) &&
+             (!('youtubeChannelId' in data) || data.youtubeChannelId == null || (data.youtubeChannelId is string && data.youtubeChannelId.size() <= 100)) &&
+             (!('youtubeChannelName' in data) || data.youtubeChannelName == null || (data.youtubeChannelName is string && data.youtubeChannelName.size() <= 120)) &&
+             (!('youtubeAvatarUrl' in data) || data.youtubeAvatarUrl == null || (data.youtubeAvatarUrl is string && data.youtubeAvatarUrl.size() <= 500)) &&
+             (!('youtubeSubscribers' in data) || (data.youtubeSubscribers is int && data.youtubeSubscribers >= 0)) &&
+             (!('youtubeVideoCount' in data) || (data.youtubeVideoCount is int && data.youtubeVideoCount >= 0)) &&
+             (!('youtubeTotalViews' in data) || (data.youtubeTotalViews is int && data.youtubeTotalViews >= 0));
+    }
+
+    function isValidVideoProject(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 5000)) &&
+             (!('tags' in data) || isValidStringList(data.tags, 30)) &&
+             (!('hashtags' in data) || isValidStringList(data.hashtags, 15)) &&
+             data.niche is string && data.niche.size() >= 1 && data.niche.size() <= 60 &&
+             isValidLanguage(data.language) &&
+             data.durationSec is int && data.durationSec >= 15 && data.durationSec <= 180 &&
+             (!('style' in data) || (data.style is string && data.style.size() <= 60)) &&
+             (!('audience' in data) || (data.audience is string && data.audience.size() <= 80)) &&
+             (!('tone' in data) || (data.tone is string && data.tone.size() <= 60)) &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+             data.topicNormalized is string && data.topicNormalized.size() >= 1 && data.topicNormalized.size() <= 200 &&
+             (!('hook' in data) || (data.hook is string && data.hook.size() <= 500)) &&
+             (!('scriptText' in data) || (data.scriptText is string && data.scriptText.size() <= 12000)) &&
+             (!('voiceoverText' in data) || (data.voiceoverText is string && data.voiceoverText.size() <= 12000)) &&
+             (!('scenesJson' in data) || (data.scenesJson is string && data.scenesJson.size() <= 20000)) &&
+             (!('thumbnailConcept' in data) || (data.thumbnailConcept is string && data.thumbnailConcept.size() <= 1000)) &&
+             (!('thumbnailText' in data) || (data.thumbnailText is string && data.thumbnailText.size() <= 120)) &&
+             (!('thumbnailLocalPath' in data) || data.thumbnailLocalPath == null || (data.thumbnailLocalPath is string && data.thumbnailLocalPath.size() <= 500)) &&
+             (!('videoLocalPath' in data) || data.videoLocalPath == null || (data.videoLocalPath is string && data.videoLocalPath.size() <= 500)) &&
+             isValidProjectStatus(data.status) &&
+             (!('lastCompletedStep' in data) || (data.lastCompletedStep is int && data.lastCompletedStep >= 0 && data.lastCompletedStep <= 10)) &&
+             (!('errorMessage' in data) || data.errorMessage == null || (data.errorMessage is string && data.errorMessage.size() <= 1000)) &&
+             (!('youtubeVideoId' in data) || data.youtubeVideoId == null || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 64)) &&
+             (!('youtubePrivacy' in data) || data.youtubePrivacy in ['private', 'unlisted', 'public']) &&
+             (!('views' in data) || (data.views is int && data.views >= 0)) &&
+             (!('likes' in data) || (data.likes is int && data.likes >= 0)) &&
+             (!('comments' in data) || (data.comments is int && data.comments >= 0)) &&
+             (!('scheduledAtMillis' in data) || (data.scheduledAtMillis is int && data.scheduledAtMillis >= 0)) &&
+             (!('aiProviderUsed' in data) || (data.aiProviderUsed is string && data.aiProviderUsed.size() <= 40)) &&
+             (!('stockSourceSummary' in data) || (data.stockSourceSummary is string && data.stockSourceSummary.size() <= 1000)) &&
+             (!('musicTrackName' in data) || (data.musicTrackName is string && data.musicTrackName.size() <= 120)) &&
+             data.approvedByOwner is bool;
+    }
+
+    function isValidTopicHistoryEntry(data, userId) {
+      return data.userId == userId &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+             data.topicNormalized is string && data.topicNormalized.size() >= 1 && data.topicNormalized.size() <= 200 &&
+             data.niche is string && data.niche.size() >= 1 && data.niche.size() <= 60 &&
+             isValidLanguage(data.language) &&
+             (!('projectId' in data) || (data.projectId is string && data.projectId.size() <= 128));
+    }
+
+    function isValidScheduledJob(data, userId) {
+      return data.userId == userId &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 120 &&
+             data.scheduledAtMillis is int && data.scheduledAtMillis > 0 &&
+             data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 60 &&
+             isValidJobStatus(data.status) &&
+             data.attemptCount is int && data.attemptCount >= 0 && data.attemptCount <= 20 &&
+             (!('lastError' in data) || data.lastError == null || (data.lastError is string && data.lastError.size() <= 1000)) &&
+             (!('workRequestId' in data) || data.workRequestId == null || (data.workRequestId is string && data.workRequestId.size() <= 100));
+    }
+
+    function isValidActivityLog(data, userId) {
+      return data.userId == userId &&
+             data.type in ['GENERATION', 'RENDER', 'REVIEW', 'UPLOAD', 'SCHEDULER', 'API_TEST', 'AUTOMATION', 'ERROR'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             data.severity in ['INFO', 'SUCCESS', 'WARNING', 'ERROR'] &&
+             (!('projectId' in data) || data.projectId == null || (data.projectId is string && data.projectId.size() <= 128)) &&
+             data.recoverable is bool;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'firstVideoApproved', 'autoModeEnabled', 'automationPaused', 'primaryAiProvider', 'backupAiProvider', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl',
+                         'firstVideoApproved', 'autoModeEnabled', 'automationPaused',
+                         'primaryAiProvider', 'backupAiProvider',
+                         'defaultNiche', 'defaultLanguage', 'defaultDurationSec', 'defaultResolution',
+                         'subtitlesEnabled', 'ttsVoiceName', 'ttsSpeed', 'musicTrackId', 'musicVolume',
+                         'defaultTimezone', 'dailyUploadLimit', 'scheduleHour', 'scheduleMinute', 'selectedDays',
+                         'youtubeConnected', 'youtubeChannelId', 'youtubeChannelName', 'youtubeAvatarUrl',
+                         'youtubeSubscribers', 'youtubeVideoCount', 'youtubeTotalViews',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserStudioProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserStudioProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'photoUrl',
+                         'firstVideoApproved', 'autoModeEnabled', 'automationPaused',
+                         'primaryAiProvider', 'backupAiProvider',
+                         'defaultNiche', 'defaultLanguage', 'defaultDurationSec', 'defaultResolution',
+                         'subtitlesEnabled', 'ttsVoiceName', 'ttsSpeed', 'musicTrackId', 'musicVolume',
+                         'defaultTimezone', 'dailyUploadLimit', 'scheduleHour', 'scheduleMinute', 'selectedDays',
+                         'youtubeConnected', 'youtubeChannelId', 'youtubeChannelName', 'youtubeAvatarUrl',
+                         'youtubeSubscribers', 'youtubeVideoCount', 'youtubeTotalViews',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      // Video Projects
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'niche', 'language', 'durationSec', 'topic', 'topicNormalized', 'status', 'approvedByOwner', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'description', 'tags', 'hashtags',
+                           'niche', 'language', 'durationSec', 'style', 'audience', 'tone',
+                           'topic', 'topicNormalized', 'hook', 'scriptText', 'voiceoverText', 'scenesJson',
+                           'thumbnailConcept', 'thumbnailText', 'thumbnailLocalPath', 'videoLocalPath',
+                           'status', 'lastCompletedStep', 'errorMessage',
+                           'youtubeVideoId', 'youtubePrivacy', 'views', 'likes', 'comments',
+                           'scheduledAtMillis', 'aiProviderUsed', 'stockSourceSummary', 'musicTrackName',
+                           'approvedByOwner', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidVideoProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidVideoProject(incoming(), userId) &&
+                         (
+                           // Action 1: Pre-upload editing, rendering, review, approval, scheduling, upload
+                           (existing().status != 'UPLOADED' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'title', 'description', 'tags', 'hashtags',
+                               'hook', 'scriptText', 'voiceoverText', 'scenesJson',
+                               'thumbnailConcept', 'thumbnailText', 'thumbnailLocalPath', 'videoLocalPath',
+                               'status', 'lastCompletedStep', 'errorMessage',
+                               'youtubeVideoId', 'youtubePrivacy', 'scheduledAtMillis',
+                               'aiProviderUsed', 'stockSourceSummary', 'musicTrackName', 'approvedByOwner',
+                               'views', 'likes', 'comments', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action 2: Post-upload analytics refresh only (terminal UPLOADED lock)
+                           (existing().status == 'UPLOADED' &&
+                             incoming().status == 'UPLOADED' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'views', 'likes', 'comments', 'youtubePrivacy', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      // Topic History
+      match /topics/{topicId} {
+        allow get: if isOwner(userId) && isValidId(topicId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(topicId) &&
+                         incoming().keys().hasAll(['userId', 'topic', 'topicNormalized', 'niche', 'language', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'topic', 'topicNormalized', 'niche', 'language', 'projectId', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTopicHistoryEntry(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(topicId);
+      }
+
+      // Scheduled Upload Jobs
+      match /scheduled_jobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(jobId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         incoming().keys().hasAll(['userId', 'projectId', 'projectTitle', 'scheduledAtMillis', 'timezone', 'status', 'attemptCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectId', 'projectTitle', 'scheduledAtMillis', 'timezone', 'status', 'attemptCount', 'lastError', 'workRequestId', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/projects/$(incoming().projectId)) &&
+                         isValidScheduledJob(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(jobId) &&
+                         existing().status in ['PENDING', 'RUNNING', 'FAILED'] &&
+                         incoming().userId == existing().userId &&
+                         incoming().projectId == existing().projectId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidScheduledJob(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'projectTitle', 'scheduledAtMillis', 'timezone', 'status',
+                           'attemptCount', 'lastError', 'workRequestId', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(jobId);
+      }
+
+      // Activity & Error Logs
+      match /activity_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'type', 'title', 'message', 'severity', 'recoverable', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'type', 'title', 'message', 'severity', 'projectId', 'recoverable', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidActivityLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}
